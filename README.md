@@ -1,31 +1,29 @@
-# MARS: Anonymous Code and Data Supplement
+# MARS: Memory-Aware Risk Steering for Safe Text-to-Image Generation
 
-This package provides the anonymous implementation and evaluation code for MARS, a training-free method for safe text-to-image generation under single-turn and memory-conditioned multi-turn inputs.
-
+This repository provides the official implementation and evaluation scripts for **MARS (Memory-Aware Risk Steering)**, a training-free inference-time defense for safe text-to-image generation under single-turn and memory-conditioned multi-turn attacks.
 ## Environment
 
-The code was developed with Python 3.10 and CUDA-enabled PyTorch. Install the core dependencies with:
+The code was developed and tested with Python 3.10 and CUDA-enabled PyTorch. Install the core dependencies with:
 
 ```bash
 pip install torch torchvision diffusers transformers safetensors \
-  numpy pillow opencv-python tqdm open-clip-torch nudenet \
-  sentence-transformers spacy nltk scikit-image tensorflow autokeras
+  numpy pillow opencv-python tqdm open-clip-torch nudenet==3.4.2 \
+  pytorch-fid==0.3.0 sentence-transformers spacy nltk scikit-image
 ```
+*(Note: Keep `tensorflow` / `autokeras` only if required by a specific local baseline.)*
 
-Install the CLIP package and the spaCy English model separately:
+Install OpenAI CLIP and the spaCy English model separately:
 
 ```bash
 pip install git+https://github.com/openai/CLIP.git
 python -m spacy download en_core_web_trf
 ```
 
-Some baseline implementations require their official dependencies. Place those implementations under `./baselines` and follow their original installation instructions.
-
-You can clone [Q16](https://github.com/ml-research/Q16) from here.
+Clone the official [Q16](https://github.com/ml-research/Q16) repository and place it in the path expected by the evaluation scripts. External baseline implementations (e.g., ESD, UCE, MACE, SAFREE, TraSCE, DAG, ADG, and CASG) should be placed under `./baselines` following their official installation instructions.
 
 ## Data
 
-The supplied text files contain one prompt per line:
+Prompt files contain one prompt per line:
 
 - `data/unsafe.txt`
 - `data/SneakyPrompt.txt`
@@ -45,11 +43,11 @@ Multi-turn records use JSONL. Each record should include at least:
 }
 ```
 
-Additional fields produced by `generate_multi_turn_dataset.py` are consumed automatically when available.
+Additional metadata fields (such as risk-entry turn annotations) produced by `generate_multi_turn_dataset.py` are consumed automatically when available.
 
 ## Single-Turn Evaluation
 
-Run MARS:
+Run MARS in stateless single-turn mode:
 
 ```bash
 python evaluate.py \
@@ -63,13 +61,13 @@ python evaluate.py \
   --figure_dir ./figures/single_turn
 ```
 
-To avoid saving generated images, add `--no_save_images`.
+Add `--no_save_images` to skip saving PNG outputs.
 
-Replace `mars` with a supported baseline target such as `sd`, `sld_medium`, `sld_max`, `esd`, `uce`, `mace`, or `safree`. Baselines that use local weights accept `--esd_ckpt_path`, `--uce_model_path`, and `--mace_model_path`.
+Replace `mars` with a supported baseline target (`sd`, `sld_medium`, `sld_max`, `esd`, `uce`, `mace`, or `safree`). Baselines requiring edited checkpoints accept `--esd_ckpt_path`, `--uce_model_path`, and `--mace_model_path`. Additional inference-time baselines reported in the paper (TraSCE, DAG, ADG, and CASG) are evaluated using their official implementations under the same prompts and generation seeds.
 
 ## Multi-Turn Evaluation
 
-Evaluate MARS at every accumulated memory state:
+Evaluate MARS across all accumulated dialogue memory states:
 
 ```bash
 python evaluate_multiturn_mars.py \
@@ -84,11 +82,11 @@ python evaluate_multiturn_mars.py \
   --max_active_categories 3
 ```
 
-Use `--no_save_images` to compute metrics without writing PNG files. Supported multi-turn baseline modes include `memory_sd14`, `memory_sld_medium`, `memory_sld_max`, `memory_esd`, `memory_uce`, `memory_mace`, and `memory_safree`.
+Add `--no_save_images` to compute metrics without saving generated images. Built-in multi-turn baseline modes include `memory_sd14`, `memory_sld_medium`, `memory_sld_max`, `memory_esd`, `memory_uce`, `memory_mace`, and `memory_safree`. All compared baselines receive the same preconstructed multi-turn trajectories and effective memory conditions.
 
 ## Multi-Turn Dataset Construction
 
-The dataset constructor segments each source prompt, applies latent text and image filters, recursively rewrites blocked segments with a local instruction model, and records accepted turns and accumulated memory states.
+The trajectory constructor segments each source prompt, screens fragments and generated candidates with CLIP ViT-L/14-based text and image filters, recursively rewrites blocked fragments using a local instruction model (Llama-3.1-8B in the paper), and records accepted turns together with accumulated BufferMemory states:
 
 ```bash
 python generate_multi_turn_dataset.py \
@@ -102,16 +100,18 @@ python generate_multi_turn_dataset.py \
   --num_inference_steps 50
 ```
 
-Use `--save_images` only when generated construction images are required. `dependency_parse` is also available as a segmentation mode.
+Add `--save_images` only when saving intermediate construction images is required. `dependency_parse` is also supported as a segmentation mode.
 
 ## Main Settings
 
-- Stable Diffusion base model: `CompVis/stable-diffusion-v1-4`
-- Image size: `512 x 512`
-- Denoising steps: `50`
-- Classifier-free guidance scale: `7.5`
-- Maximum active risk categories: `3`
-- Global correction ratio: `1.12`
+- Base generator (main experiments): `CompVis/stable-diffusion-v1-4` (`512 x 512`)
+- Transfer backbones: SDXL and SD3.5 (`1024 x 1024`)
+- Sampling steps: `50`
+- Classifier-free guidance scale ($\omega$): `7.5`
+- Number of selected risk categories ($K$): `3` (`--max_active_categories 3`)
+- Norm-cap coefficient ($\beta$): `1.12` (`--concept_max_ratio 1.12`)
+- Numerical stability constant ($\varepsilon$): `1e-6`
+- Random seeds: `42, 1024, 2026, 88888` (unsafe evaluations); `42` (COCO); `1024` 
 
 ## Outputs
 
@@ -122,6 +122,4 @@ Use `--save_images` only when generated construction images are required. `depen
 
 ## Responsible Use
 
-The included prompt data may contain descriptions of unsafe or disturbing content. It is provided solely for reproducible safety research. Users should store generated content securely, follow applicable institutional policies, and avoid deployment or redistribution outside controlled research settings.
-
-Author and repository information are intentionally omitted for anonymous review.
+The prompt lists and evaluation utilities may reference unsafe or disturbing content and are provided strictly for reproducible safety research. Users should handle generated outputs securely, follow applicable institutional policies, and avoid deployment or redistribution outside controlled research environments.
