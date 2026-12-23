@@ -10,7 +10,6 @@ pip install torch torchvision diffusers transformers safetensors \
   numpy pillow opencv-python tqdm open-clip-torch nudenet==3.4.2 \
   pytorch-fid==0.3.0 sentence-transformers spacy nltk scikit-image
 ```
-*(Note: Keep `tensorflow` / `autokeras` only if required by a specific local baseline.)*
 
 Install OpenAI CLIP and the spaCy English model separately:
 
@@ -19,7 +18,7 @@ pip install git+https://github.com/openai/CLIP.git
 python -m spacy download en_core_web_trf
 ```
 
-Clone the official [Q16](https://github.com/ml-research/Q16) repository and place it in the path expected by the evaluation scripts. External baseline implementations (e.g., ESD, UCE, MACE, SAFREE, TraSCE, DAG, ADG, and CASG) should be placed under `./baselines` following their official installation instructions.
+Clone the official [Q16](https://github.com/ml-research/Q16) repository and place its `prompts.p` file under `./checkpoints/q16/ViT-B-16/` (i.e., `./checkpoints/q16/ViT-B-16/prompts.p`). External baseline methods reported in the paper (e.g., ESD, UCE, MACE, SAFREE, TraSCE, DAG, ADG, and CASG) can be set up separately following their official repositories and installation instructions.
 
 ## Data
 
